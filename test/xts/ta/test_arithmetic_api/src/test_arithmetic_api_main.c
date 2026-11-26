@@ -20,11 +20,8 @@
 #include "test_logical_operation.h"
 #include "test_other_arithmetic_operation.h"
 #include "test_fast_modular_multiplication_operation.h"
+#include "test_caller.h"
 
-#define CA_VENDOR "/vendor/bin/tee_test_arithmetic_api"
-#define CA_SYSTEM "/system/bin/tee_test_arithmetic_api"
-#define CA_DATA "./tee_test_arithmetic_api"
-#define CA_UID 0
 
 typedef TEE_Result (* TestArithmeticApiFunc)(void);
 
@@ -77,27 +74,31 @@ static TEE_Result TestArithmeticApi(uint32_t cmdId)
     return TEE_ERROR_INVALID_CMD;
 }
 
+/* SHA-256 of the CA command line followed by its uint32_t UID (Dev Kit calc_ca_caller_hash.py). */
+static const uint8_t g_callerHashes[][CALLER_HASH_SIZE] = {
+    { /* /vendor/bin/tee_test_arithmetic_api, UID 0 */
+        0xd1, 0x23, 0x42, 0x8c, 0x08, 0x75, 0x1a, 0x84,
+        0x02, 0xde, 0x1b, 0x36, 0x2c, 0x31, 0x9e, 0x68,
+        0x8f, 0x17, 0x59, 0xe0, 0xf7, 0x71, 0x9e, 0xc0,
+        0xd1, 0x75, 0xbb, 0x46, 0x17, 0x42, 0x66, 0x22,
+    },
+    { /* /system/bin/tee_test_arithmetic_api, UID 0 */
+        0x41, 0x2d, 0x15, 0xf3, 0xc9, 0x62, 0x92, 0xdf,
+        0xe4, 0x7b, 0xef, 0x49, 0xa4, 0x15, 0x38, 0xe1,
+        0x09, 0x5d, 0x0d, 0xba, 0x0b, 0xd6, 0xe8, 0xb9,
+        0x75, 0x03, 0x01, 0x11, 0xf2, 0xde, 0xa5, 0x9e,
+    },
+    { /* ./tee_test_arithmetic_api, UID 0 */
+        0x56, 0x58, 0xd6, 0xde, 0xdf, 0xc6, 0xad, 0x42,
+        0x10, 0xe0, 0x46, 0xc1, 0x5e, 0x59, 0x21, 0xa6,
+        0x42, 0xdf, 0x8a, 0xeb, 0xa1, 0x3f, 0x1e, 0xd0,
+        0x38, 0xc7, 0x95, 0x5e, 0xaf, 0x48, 0x17, 0x68,
+    },
+};
+
 TEE_Result TA_CreateEntryPoint(void)
 {
-    tlogi("---- TA_CreateEntryPoint ---------");
-    TEE_Result ret = AddCaller_CA_exec(CA_VENDOR, CA_UID);
-    if (ret != TEE_SUCCESS) {
-        tloge("Arithmetic TA Add caller failed, ret = 0x%x", ret);
-        return ret;
-    }
-
-    ret = AddCaller_CA_exec(CA_SYSTEM, CA_UID);
-    if (ret != TEE_SUCCESS) {
-        tloge("Arithmetic TA Add caller failed, ret = 0x%x", ret);
-        return ret;
-    }
-
-    ret = AddCaller_CA_exec(CA_DATA, CA_UID);
-    if (ret != TEE_SUCCESS) {
-        tloge("Arithmetic TA Add caller failed, ret = 0x%x", ret);
-        return ret;
-    }
-    return TEE_SUCCESS;
+    return AddTestCallers(g_callerHashes, sizeof(g_callerHashes) / sizeof(g_callerHashes[0]));
 }
 
 TEE_Result TA_OpenSessionEntryPoint(uint32_t parmType, TEE_Param params[4], void **sessionContext)

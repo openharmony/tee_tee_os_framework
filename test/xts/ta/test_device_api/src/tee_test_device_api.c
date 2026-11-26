@@ -26,11 +26,8 @@
 #include "oemkey.h"
 #include "tee_test_device_api.h"
 #include "tee_object_api.h"
+#include "test_caller.h"
 
-#define CA_PKGN_VENDOR "/vendor/bin/tee_test_device_api"
-#define CA_PKGN_SYSTEM "/system/bin/tee_test_device_api"
-#define CA_PKGN_DATA "./tee_test_device_api"
-#define CA_UID 0
 #define SCP03_KEY_SIZE 16
 
 static int is_success_response(char *resp, uint32_t len)
@@ -905,7 +902,8 @@ static TEE_Result CmdTestHUKAPI(uint32_t nParamTypes, TEE_Param pParams[4])
     tlogi("test tee_ext_root_derive_key2_by_huk2 is success!\n");
 
     // test huk2 must teeos support huk2, else will fail, user should check out key should not all zero
-    ret = tee_ext_root_uuid_derive_key_by_huk2(pSecret, SECRET_LEN, key4, KEY_LEN); 
+    uint32_t keySize = sizeof(key4);
+    ret = tee_ext_root_uuid_derive_key_by_huk2(pSecret, SECRET_LEN, key4, &keySize);
     if (ret != TEE_SUCCESS) {
         tloge("test tee_ext_root_uuid_derive_key_by_huk2 is failed! ret = 0x%x\n", ret);
         goto clean;
@@ -916,30 +914,31 @@ clean:
     return ret;
 }
 
+/* SHA-256 of the CA command line followed by its uint32_t UID (Dev Kit calc_ca_caller_hash.py). */
+static const uint8_t g_callerHashes[][CALLER_HASH_SIZE] = {
+    { /* /vendor/bin/tee_test_device_api, UID 0 */
+        0x7d, 0xe7, 0xb2, 0x0b, 0x83, 0x69, 0x4a, 0x6a,
+        0xd6, 0xc2, 0x00, 0x8d, 0x44, 0x02, 0x55, 0x42,
+        0x7f, 0x21, 0x91, 0xe9, 0x09, 0x0a, 0x24, 0xcf,
+        0x68, 0xa7, 0x9e, 0xd9, 0xaa, 0x35, 0x10, 0x22,
+    },
+    { /* /system/bin/tee_test_device_api, UID 0 */
+        0x9a, 0x44, 0xe0, 0x5f, 0xf6, 0x0f, 0xca, 0x05,
+        0x57, 0xe4, 0xf0, 0x92, 0x24, 0xc9, 0x23, 0x81,
+        0x1e, 0x7a, 0xad, 0x03, 0xf7, 0x9e, 0xce, 0x90,
+        0x46, 0x36, 0xdb, 0xeb, 0x07, 0x2f, 0x81, 0x07,
+    },
+    { /* ./tee_test_device_api, UID 0 */
+        0x6f, 0x94, 0x43, 0xdc, 0xf9, 0xcd, 0xbd, 0xd5,
+        0xe1, 0x37, 0xf2, 0xc8, 0xb0, 0xec, 0x1a, 0xb7,
+        0xaa, 0x20, 0xdb, 0xdb, 0x48, 0x84, 0x25, 0x84,
+        0x3e, 0x5e, 0x46, 0x5d, 0xc2, 0xa4, 0xbe, 0x06,
+    },
+};
+
 TEE_Result TA_CreateEntryPoint(void)
 {
-    tlogi("---- TA_CreateEntryPoint ---------");
-    TEE_Result ret;
-
-    ret = AddCaller_CA_exec(CA_PKGN_VENDOR, CA_UID);
-    if (ret != TEE_SUCCESS) {
-        tloge("device_api ta add caller failed, ret: 0x%x", ret);
-        return ret;
-    }
-
-    ret = AddCaller_CA_exec(CA_PKGN_SYSTEM, CA_UID);
-    if (ret != TEE_SUCCESS) {
-        tloge("device_api ta add caller failed, ret: 0x%x", ret);
-        return ret;
-    }
-
-    ret = AddCaller_CA_exec(CA_PKGN_DATA, CA_UID);
-    if (ret != TEE_SUCCESS) {
-        tloge("device_api ta add caller failed, ret: 0x%x", ret);
-        return ret;
-    }
-
-    return TEE_SUCCESS;
+    return AddTestCallers(g_callerHashes, sizeof(g_callerHashes) / sizeof(g_callerHashes[0]));
 }
 
 TEE_Result TA_OpenSessionEntryPoint(uint32_t parmType, TEE_Param params[4], void **sessionContext)

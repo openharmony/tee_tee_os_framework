@@ -315,7 +315,8 @@ TEE_Result TestTimeApi(uint32_t cmdId, TEE_Param params[4])
             ret = TestGetREETime(params);
             break;
         case CMD_ID_TEST_GET_REE_TIME_STR:
-            ret = TestGetREETimeStr(params);
+            /* TEE_GetREETimeStr was removed from the public TA interface. */
+            ret = TEE_ERROR_NOT_SUPPORTED;
             break;
         case CMD_ID_TEST_GET_SECURE_RTC_TIME:
             ret = TestGetSecureRtcTime(params);

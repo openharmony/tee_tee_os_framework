@@ -12,34 +12,39 @@
 
 #include "tee_ext_api.h"
 #include "cases_entry.h"
+#include "test_caller.h"
 
-#define SYSTEM_OH_TRUSTED_STORAGE "/system/bin/tee_test_store_api"
-#define VENDOR_OH_TRUSTED_STORAGE "/vendor/bin/tee_test_store_api"
-#define DATA_OH_TRUSTED_STORAGE "./tee_test_store_api"
-#define TEST_STORAGE_UID 0
 
 // TA_INVOKE_CMD
 enum {
     CMD_RUN_BY_FUN_SEQ = 0,
 };
 
+/* SHA-256 of the CA command line followed by its uint32_t UID (Dev Kit calc_ca_caller_hash.py). */
+static const uint8_t g_callerHashes[][CALLER_HASH_SIZE] = {
+    { /* /vendor/bin/tee_test_trusted_storage_api, UID 0 */
+        0x00, 0x23, 0x3b, 0x82, 0x0c, 0x09, 0x72, 0x87,
+        0xa2, 0xb3, 0x86, 0xd6, 0x84, 0x6c, 0x2c, 0xd0,
+        0x9b, 0xcc, 0x3a, 0x77, 0xca, 0xf1, 0x2c, 0x94,
+        0x91, 0xa6, 0xa6, 0xe5, 0xbc, 0xc2, 0xc8, 0x5f,
+    },
+    { /* /system/bin/tee_test_trusted_storage_api, UID 0 */
+        0x34, 0x99, 0xb3, 0x19, 0xaf, 0xac, 0x6c, 0xd8,
+        0xb9, 0x6d, 0x16, 0xec, 0x7e, 0x07, 0x4b, 0x30,
+        0xbd, 0x05, 0x2b, 0x38, 0x80, 0x49, 0xa1, 0xf6,
+        0xeb, 0xbf, 0xa2, 0x2f, 0x20, 0x5b, 0xde, 0x7c,
+    },
+    { /* ./tee_test_trusted_storage_api, UID 0 */
+        0x8a, 0x2c, 0x7f, 0x21, 0x7e, 0x59, 0x2a, 0xb5,
+        0x87, 0x9e, 0x47, 0x7b, 0x3b, 0x0c, 0x7b, 0x20,
+        0xf1, 0xf9, 0x72, 0x0d, 0x77, 0xaa, 0xbb, 0xf7,
+        0x59, 0xa2, 0xf7, 0xa6, 0x71, 0x92, 0x72, 0x1d,
+    },
+};
+
 TEE_Result TA_CreateEntryPoint(void)
 {
-    tlogi("%s:start add caller info success\n", __func__);
-    TEE_Result ret;
-
-    ret = AddCaller_CA_exec(VENDOR_OH_TRUSTED_STORAGE, TEST_STORAGE_UID);
-    if (ret != TEE_SUCCESS)
-        return ret;
-    ret = AddCaller_CA_exec(SYSTEM_OH_TRUSTED_STORAGE, TEST_STORAGE_UID);
-    if (ret != TEE_SUCCESS)
-        return ret;
-    ret = AddCaller_CA_exec(DATA_OH_TRUSTED_STORAGE, TEST_STORAGE_UID);
-    if (ret != TEE_SUCCESS)
-        return ret;
-
-    tlogi("%s:end add caller info success\n", __func__);
-    return TEE_SUCCESS;
+    return AddTestCallers(g_callerHashes, sizeof(g_callerHashes) / sizeof(g_callerHashes[0]));
 }
 
 TEE_Result TA_OpenSessionEntryPoint(uint32_t paramTypes, TEE_Param params[4], void **sessionContext)
