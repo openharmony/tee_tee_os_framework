@@ -75,13 +75,14 @@ TEE_TEST(TeeBasicTestFram, Closesession_WithNotOpenedSession, Function | MediumT
     TEEC_UUID testId = CLIENTAPI_UUID_1;
     ClientSessionMgr sess;
     ret = sess.Start(&testId);
-    EXPECT_EQ(ret, TEEC_SUCCESS);
+    ASSERT_EQ(ret, TEEC_SUCCESS);
     sess.Destroy();
     ret = TEEC_InitializeContext(NULL, &sess.context);
-    EXPECT_EQ(ret, TEEC_SUCCESS);
+    ASSERT_EQ(ret, TEEC_SUCCESS);
 
     TEEC_CloseSession(&sess.session);
-    ASSERT_EQ(sess.session.session_id, 0);
-    ASSERT_EQ(sess.session.ops_cnt, 0);
-    ASSERT_STREQ(reinterpret_cast<char *>(sess.session.context), NULL);
+    EXPECT_EQ(sess.session.session_id, 0);
+    EXPECT_EQ(sess.session.ops_cnt, 0);
+    EXPECT_STREQ(reinterpret_cast<char *>(sess.session.context), NULL);
+    TEEC_FinalizeContext(&sess.context);
 }

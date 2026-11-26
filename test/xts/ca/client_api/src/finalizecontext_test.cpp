@@ -66,8 +66,9 @@ TEE_TEST(TeeBasicTestFram, Finalizecontext_WithoutContext, Function | MediumTest
     TEEC_Result ret;
     ClientSessionMgr sess;
     ret = TEEC_InitializeContext(NULL, &sess.context);
-    EXPECT_EQ(ret, TEEC_SUCCESS);
+    ASSERT_EQ(ret, TEEC_SUCCESS);
 
     TEEC_FinalizeContext(NULL);
-    ASSERT_NE(sess.context.fd, -1);
+    EXPECT_NE(sess.context.fd, -1);
+    TEEC_FinalizeContext(&sess.context);
 }
