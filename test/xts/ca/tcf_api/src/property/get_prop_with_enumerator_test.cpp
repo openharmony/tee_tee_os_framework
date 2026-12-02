@@ -12,6 +12,7 @@
 
 #include <common_test.h>
 #include <gtest/gtest.h>
+#include <cinttypes>
 #include <securec.h>
 #include <tee_client_api.h>
 #include <tee_client_type.h>
@@ -180,7 +181,7 @@ TEEC_Result GetPropertyFromIntMap(TEEC_Context *context, TEEC_Session *session, 
                 }
             } else {
                 if (atoll(val->outBuffer) != g_intMap[i].expectResult) {
-                    TEST_PRINT_ERROR("getProperty from Enumerator with %s is fail! out=0x%llx, expect out=0x%llu\n",
+                    TEST_PRINT_ERROR("getProperty from Enumerator with %s is fail! out=%lld, expect out=%" PRIu64 "\n",
                         val->inBuffer, atoll(val->outBuffer), g_intMap[i].expectResult);
                     return TEEC_ERROR_GENERIC;
                 }
