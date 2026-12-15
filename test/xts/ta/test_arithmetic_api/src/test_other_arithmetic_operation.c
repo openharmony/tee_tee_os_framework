@@ -164,11 +164,11 @@ TEE_Result TestBigIntIsProbablePrime()
     TEE_Result ret = TEE_SUCCESS;
     const uint32_t leastConfidenceLevel = 80;
     // p1 is a prime
-    uint8_t g_p1Value[] = {
+    uint8_t primeValue[] = {
         0x40, 0x84, 0xB4, 0xAF, 0xF9, 0x13, 0xE0, 0x2B, 0xFF, 0x2D, 0x30, 0x21, 0x7C, 0x94, 0xD2, 0x8F,
         0x89, 0x47, 0x9F, 0x7E, 0x14, 0xC1, 0xB4, 0xD7, 0x64, 0x97, 0x33, 0x65, 0x26, 0x62, 0x86, 0xED
     };
-    TEE_BigInt *p1 = CreateBigInt(sizeof(g_p1Value), g_p1Value);
+    TEE_BigInt *p1 = CreateBigInt(sizeof(primeValue), primeValue);
     TEE_BigInt *tmp = CreateBigInt(RESULT_SIZE, 0);
 
     if (!TEE_BigIntIsProbablePrime(p1, leastConfidenceLevel)) {

@@ -14,7 +14,6 @@
 import("//test/xts/tools/build/suite.gni")
 
 ohos_moduletest_suite("tee_test_client_api_system") {
-  tee_dev_kit_dir   = "//base/tee/tee_dev_kit"
   tee_test_root_dir = "//base/tee/tee_os_framework/test/xts"
 
   sources = [
@@ -33,8 +32,8 @@ ohos_moduletest_suite("tee_test_client_api_system") {
   ]
   
   include_dirs = [
-    tee_dev_kit_dir + "/sdk/thirdparty/open_source/bounds_checking_function/include/libhwsecurec",
-    "//base/tee/tee_client/interfaces/kits/c/include",
+    "//third_party/bounds_checking_function/include",
+    "//base/tee/tee_client/interfaces/inner_api",
     tee_test_root_dir + "/utils",
     tee_test_root_dir + "/utils/include",
     tee_test_root_dir + "/utils/public_test",
@@ -45,7 +44,7 @@ ohos_moduletest_suite("tee_test_client_api_system") {
   ]
 
   deps = [
-      "//base/tee/tee_client/interfaces/kits/c:libteec",
+      "//base/tee/tee_client/frameworks/build/standard:libteec",
       "//third_party/bounds_checking_function:libsec_shared",
   ]
   cflags = [ "-Wno-error" ]

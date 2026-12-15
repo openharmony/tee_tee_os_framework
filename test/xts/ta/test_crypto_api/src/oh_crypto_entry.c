@@ -12,32 +12,39 @@
 
 #include "tee_ext_api.h"
 #include "cases_entry.h"
+#include "test_caller.h"
 
-#define SYSTEM_OH_CRYPTO "/system/bin/tee_test_crypto_api"
-#define VENDOR_OH_CRYPTO "/vendor/bin/tee_test_crypto_api"
-#define DATA_OH_CRYPTO "./tee_test_crypto_api"
-#define CRYPTO_UID 0
 
 // TA_INVOKE_CMD
 enum {
     CMD_RUN_BY_FUN_SEQ = 0,
 };
 
+/* SHA-256 of the CA command line followed by its uint32_t UID (Dev Kit calc_ca_caller_hash.py). */
+static const uint8_t g_callerHashes[][CALLER_HASH_SIZE] = {
+    { /* /vendor/bin/tee_test_crypto_api, UID 0 */
+        0x76, 0x92, 0xf5, 0xc4, 0xbe, 0xcc, 0x7b, 0x22,
+        0xff, 0xfa, 0x19, 0xdb, 0x40, 0x08, 0x28, 0xce,
+        0xee, 0xea, 0xde, 0xad, 0x21, 0x42, 0x89, 0x24,
+        0x90, 0x27, 0x5b, 0x7e, 0x3d, 0x42, 0x36, 0x4c,
+    },
+    { /* /system/bin/tee_test_crypto_api, UID 0 */
+        0xbe, 0xbc, 0x4d, 0x9c, 0xdf, 0x30, 0xe3, 0x4d,
+        0x78, 0x39, 0x30, 0x40, 0x50, 0x9e, 0xd4, 0xc1,
+        0xa6, 0x0a, 0x08, 0x07, 0x59, 0xc2, 0xf7, 0x1f,
+        0xeb, 0xea, 0xcc, 0x69, 0xf0, 0xdb, 0x2e, 0x01,
+    },
+    { /* ./tee_test_crypto_api, UID 0 */
+        0x8b, 0xa4, 0x6d, 0x9b, 0x04, 0x84, 0xdf, 0x26,
+        0xa0, 0x43, 0xfa, 0xee, 0x14, 0xa6, 0xee, 0x38,
+        0x63, 0x1e, 0xe6, 0x4d, 0xba, 0x8d, 0x43, 0x55,
+        0x13, 0xca, 0xb3, 0xc3, 0xc4, 0x82, 0x4d, 0xd1,
+    },
+};
+
 TEE_Result TA_CreateEntryPoint(void)
 {
-    tlogi("%s:start add caller info success\n", __func__);
-    TEE_Result ret;
-    ret = AddCaller_CA_exec(VENDOR_OH_CRYPTO, CRYPTO_UID);
-    if (ret != TEE_SUCCESS)
-        return ret;
-    ret = AddCaller_CA_exec(SYSTEM_OH_CRYPTO, CRYPTO_UID);
-    if (ret != TEE_SUCCESS)
-        return ret;
-    ret = AddCaller_CA_exec(DATA_OH_CRYPTO, CRYPTO_UID);
-    if (ret != TEE_SUCCESS)
-        return ret;
-    tlogi("%s:end add caller info success\n", __func__);
-    return TEE_SUCCESS;
+    return AddTestCallers(g_callerHashes, sizeof(g_callerHashes) / sizeof(g_callerHashes[0]));
 }
 
 TEE_Result TA_OpenSessionEntryPoint(uint32_t paramTypes, TEE_Param params[4], void **sessionContext)

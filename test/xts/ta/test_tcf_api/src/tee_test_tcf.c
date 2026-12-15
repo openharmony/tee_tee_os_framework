@@ -20,11 +20,10 @@
 #include "test_tcf_cmdid.h"
 #include "test_comm_cmdid.h"
 #include "tee_sharemem_ops.h"
-
-#define CA_PKGN_VENDOR "/vendor/bin/tee_test_tcf_api"
-#define CA_PKGN_SYSTEM "/system/bin/tee_test_tcf_api"
-#define CA_PKGN_DATA "./tee_test_tcf_api"
-#define CA_UID 0
+#include "test_caller.h"
+#if __has_include("tee_mem_monitoring_api.h")
+#include "tee_mem_monitoring_api.h"
+#endif
 
 #define BOOLEAN_TRUE "true"
 #define BOOLEAN_FALSE "false"
@@ -63,13 +62,6 @@ char *g_teeOutput = "TEEMEM_OUTPUT";
 char *g_teeInout = "the param is TEEMEM_INOUT";
 uint32_t g_teeOutputLen;
 uint32_t g_teeInoutLen;
-
-#define  HASH_LENGTH 32
-static uint8_t g_caller_hash[HASH_LENGTH] = {
-    /* cmdline = "/vendor/bin/tee_test_tcf_api", ca uid = 0 */
-    0xcf, 0x39, 0x22, 0xa5, 0xf9, 0xf6, 0x09, 0xb7, 0x3f, 0x8e, 0xd0, 0xb4, 0xca, 0xc8, 0x93, 0x54,
-    0xb4, 0xfa, 0x81, 0x8f, 0x22, 0xc2, 0xf6, 0xe0, 0x1b, 0x21, 0x6f, 0x03, 0x3a, 0x61, 0x9a, 0x0a,
-};
 
 static TEE_Result CmdTEEGetPropertyAsString(uint32_t nParamTypes, TEE_Param pParams[4])
 {
@@ -731,10 +723,6 @@ static TEE_Result TestGetInfoAPI(uint32_t nParamTypes, TEE_Param pParams[4])
 {
     (void)nParamTypes;
     TEE_Result ret = TEE_SUCCESS;
-    uint32_t mem_usage;
-    mem_usage = get_heap_usage(1);
-    tlogi("[%s] get_heap_usage is success, mem_usage = 0x%x\n", __func__, mem_usage);
-    pParams[0].value.a = mem_usage;
 
     uint32_t userid = 0;
     ret = tee_ext_get_caller_userid(&userid);
@@ -759,43 +747,44 @@ static TEE_Result TestGetInfoAPI(uint32_t nParamTypes, TEE_Param pParams[4])
     tlogi("[%s] after tee_ext_get_caller_info, session_type = 0x%x\n", __func__, caller_info_data.session_type);
     pParams[1].value.b = caller_info_data.session_type;
 
-    return ret;
+#if __has_include("tee_mem_monitoring_api.h")
+    pParams[0].value.a = get_heap_usage(true);
+    return TEE_SUCCESS;
+#else
+    /* This command includes heap usage, which newer Dev Kits no longer expose. */
+    return TEE_ERROR_NOT_SUPPORTED;
+#endif
 }
+
+/* SHA-256 of the CA command line followed by its uint32_t UID (Dev Kit calc_ca_caller_hash.py). */
+static const uint8_t g_callerHashes[][CALLER_HASH_SIZE] = {
+    { /* /vendor/bin/tee_test_tcf_api, UID 0 */
+        0xcf, 0x39, 0x22, 0xa5, 0xf9, 0xf6, 0x09, 0xb7,
+        0x3f, 0x8e, 0xd0, 0xb4, 0xca, 0xc8, 0x93, 0x54,
+        0xb4, 0xfa, 0x81, 0x8f, 0x22, 0xc2, 0xf6, 0xe0,
+        0x1b, 0x21, 0x6f, 0x03, 0x3a, 0x61, 0x9a, 0x0a,
+    },
+    { /* /system/bin/tee_test_tcf_api, UID 0 */
+        0x2a, 0xad, 0xaf, 0x05, 0x35, 0xe5, 0x9c, 0x23,
+        0x21, 0xee, 0xca, 0x08, 0x87, 0xe9, 0x2d, 0xdd,
+        0x87, 0xd6, 0x3a, 0x36, 0x9c, 0x21, 0x35, 0x79,
+        0xcc, 0x44, 0x3e, 0x02, 0x81, 0x85, 0xc1, 0x57,
+    },
+    { /* ./tee_test_tcf_api, UID 0 */
+        0x86, 0xc5, 0xd5, 0x15, 0x99, 0x0b, 0x5e, 0x86,
+        0x5b, 0xec, 0x0c, 0x9c, 0xba, 0x21, 0x00, 0x8c,
+        0x27, 0xb4, 0x55, 0x6d, 0x08, 0x66, 0xe6, 0x4c,
+        0x03, 0xda, 0xd6, 0x9f, 0xc5, 0xb0, 0xa5, 0xf1,
+    },
+};
 
 TEE_Result TA_CreateEntryPoint(void)
 {
-    tlogi("---- TA_CreateEntryPoint ---------");
-    TEE_Result ret;
-
-    ret = AddCaller_CA(g_caller_hash, HASH_LENGTH);
-    if (ret != TEE_SUCCESS) {
-        tloge("AddCaller_CA failed, ret: 0x%x", ret);
-        return ret;
-    }
-
-    ret = AddCaller_CA_exec(CA_PKGN_VENDOR, CA_UID);
-    if (ret != TEE_SUCCESS) {
-        tloge("add caller failed, ret: 0x%x", ret);
-        return ret;
-    }
-
-    ret = AddCaller_CA_exec(CA_PKGN_SYSTEM, CA_UID);
-    if (ret != TEE_SUCCESS) {
-        tloge("add caller failed, ret: 0x%x", ret);
-        return ret;
-    }
-
-    ret = AddCaller_CA_exec(CA_PKGN_DATA, CA_UID);
-    if (ret != TEE_SUCCESS) {
-        tloge("add caller failed, ret: 0x%x", ret);
-        return ret;
-    }
-
-    ret = AddCaller_TA_all();
+    TEE_Result ret = AddTestCallers(g_callerHashes, sizeof(g_callerHashes) / sizeof(g_callerHashes[0]));
     if (ret != TEE_SUCCESS)
         return ret;
 
-    return TEE_SUCCESS;
+    return AddCaller_TA_all();
 }
 
 TEE_Result TA_OpenSessionEntryPoint(uint32_t parmType, TEE_Param params[4], void **sessionContext)

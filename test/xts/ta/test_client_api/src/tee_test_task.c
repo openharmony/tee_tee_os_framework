@@ -16,12 +16,8 @@
 #include <test_comm_cmdid.h>
 #include <tee_mem_mgmt_api.h>
 #include <securec.h>
+#include "test_caller.h"
 
-#define CA_PKGN_VENDOR "/vendor/bin/tee_test_client_api_vendor"
-#define CA_PKGN_SYSTEM "/system/bin/tee_test_client_api_system"
-#define CA_PKGN2_SYSTEM "./tee_test_client_api_system"
-#define CA_PKGN2_VENDOR "./tee_test_client_api_vendor"
-#define CA_UID 0
 
 // The test case uses the same string to pass the input and output test of buffer during REE and tee communication
 char *g_teeOutput = "TEEMEM_OUTPUT";
@@ -169,36 +165,37 @@ static TEE_Result TestAllType(uint32_t paramTypes, TEE_Param params[4])
 }
 
 
+/* SHA-256 of the CA command line followed by its uint32_t UID (Dev Kit calc_ca_caller_hash.py). */
+static const uint8_t g_callerHashes[][CALLER_HASH_SIZE] = {
+    { /* /vendor/bin/tee_test_client_api_vendor, UID 0 */
+        0x7e, 0x42, 0x4d, 0xcd, 0xe0, 0x22, 0xe0, 0x88,
+        0xfd, 0xb8, 0x95, 0x5a, 0x81, 0xb8, 0x04, 0x06,
+        0x1f, 0x53, 0xd9, 0xbc, 0x1c, 0xf1, 0xe4, 0x77,
+        0xc9, 0xe7, 0xc6, 0xe1, 0xed, 0xd7, 0x9c, 0x86,
+    },
+    { /* /system/bin/tee_test_client_api_system, UID 0 */
+        0xf0, 0xc0, 0x61, 0xaa, 0xaf, 0x40, 0x61, 0xb0,
+        0xc3, 0x7a, 0x98, 0x51, 0x2d, 0xec, 0x86, 0x00,
+        0xb4, 0xe0, 0xe7, 0x18, 0x9c, 0x8b, 0x00, 0xaa,
+        0xf9, 0x85, 0xa3, 0x5e, 0x2a, 0x4e, 0x7d, 0xb6,
+    },
+    { /* ./tee_test_client_api_vendor, UID 0 */
+        0x06, 0xa2, 0x50, 0x85, 0x01, 0x4f, 0x38, 0x00,
+        0x19, 0x69, 0xa6, 0xe8, 0xf3, 0x7d, 0x93, 0xa3,
+        0x1f, 0x4c, 0x18, 0x23, 0x8f, 0x2f, 0x2e, 0x2e,
+        0x3b, 0x48, 0xe8, 0x9d, 0xcd, 0xcc, 0x00, 0x80,
+    },
+    { /* ./tee_test_client_api_system, UID 0 */
+        0xc9, 0x4c, 0x5a, 0x30, 0x11, 0xb5, 0x1e, 0xd3,
+        0x34, 0x3d, 0x83, 0x9b, 0xcf, 0x93, 0xaa, 0x5e,
+        0x8e, 0xf9, 0x1f, 0x58, 0xa2, 0x91, 0x57, 0x04,
+        0x4f, 0xb9, 0x4d, 0x92, 0x81, 0x60, 0xa2, 0x4d,
+    },
+};
+
 TEE_Result TA_CreateEntryPoint(void)
 {
-    tlogd("---- TA_CreateEntryPoint --------- \n");
-    TEE_Result ret;
-
-    ret = AddCaller_CA_exec(CA_PKGN_VENDOR, CA_UID);
-    if (ret != TEE_SUCCESS) {
-        tloge("add caller failed, ret: 0x%x", ret);
-        return ret;
-    }
-
-    ret = AddCaller_CA_exec(CA_PKGN_SYSTEM, CA_UID);
-    if (ret != TEE_SUCCESS) {
-        tloge("add caller failed, ret: 0x%x", ret);
-        return ret;
-    }
-
-    ret = AddCaller_CA_exec(CA_PKGN2_VENDOR, CA_UID);
-    if (ret != TEE_SUCCESS) {
-        tloge("add caller failed, ret: 0x%x", ret);
-        return ret;
-    }
-
-    ret = AddCaller_CA_exec(CA_PKGN2_SYSTEM, CA_UID);
-    if (ret != TEE_SUCCESS) {
-        tloge("add caller failed, ret: 0x%x", ret);
-        return ret;
-    }
-
-    return TEE_SUCCESS;
+    return AddTestCallers(g_callerHashes, sizeof(g_callerHashes) / sizeof(g_callerHashes[0]));
 }
 
 TEE_Result TA_OpenSessionEntryPoint(uint32_t parmType, TEE_Param params[4], void **sessionContext)

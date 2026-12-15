@@ -20,11 +20,7 @@
 #include "test_comm_cmdid.h"
 #include "test_tcf_cmdid.h"
 #include "tee_sharemem_ops.h"
-
-#define CA_PKGN_VENDOR "/vendor/bin/tee_test_tcf_api"
-#define CA_PKGN_SYSTEM "/system/bin/tee_test_tcf_api"
-#define CA_PKGN_DATA "./tee_test_tcf_api"
-#define CA_UID 0
+#include "test_caller.h"
 
 #define SMC_TA_TESTIDENTITY_LOGIN 0xF0000000
 #define SMC_TA_TESTIDENTITY_TIMELOW 0x01010101
@@ -706,29 +702,31 @@ out:
     return nTmpResult;
 }
 
+/* SHA-256 of the CA command line followed by its uint32_t UID (Dev Kit calc_ca_caller_hash.py). */
+static const uint8_t g_callerHashes[][CALLER_HASH_SIZE] = {
+    { /* /vendor/bin/tee_test_tcf_api, UID 0 */
+        0xcf, 0x39, 0x22, 0xa5, 0xf9, 0xf6, 0x09, 0xb7,
+        0x3f, 0x8e, 0xd0, 0xb4, 0xca, 0xc8, 0x93, 0x54,
+        0xb4, 0xfa, 0x81, 0x8f, 0x22, 0xc2, 0xf6, 0xe0,
+        0x1b, 0x21, 0x6f, 0x03, 0x3a, 0x61, 0x9a, 0x0a,
+    },
+    { /* /system/bin/tee_test_tcf_api, UID 0 */
+        0x2a, 0xad, 0xaf, 0x05, 0x35, 0xe5, 0x9c, 0x23,
+        0x21, 0xee, 0xca, 0x08, 0x87, 0xe9, 0x2d, 0xdd,
+        0x87, 0xd6, 0x3a, 0x36, 0x9c, 0x21, 0x35, 0x79,
+        0xcc, 0x44, 0x3e, 0x02, 0x81, 0x85, 0xc1, 0x57,
+    },
+    { /* ./tee_test_tcf_api, UID 0 */
+        0x86, 0xc5, 0xd5, 0x15, 0x99, 0x0b, 0x5e, 0x86,
+        0x5b, 0xec, 0x0c, 0x9c, 0xba, 0x21, 0x00, 0x8c,
+        0x27, 0xb4, 0x55, 0x6d, 0x08, 0x66, 0xe6, 0x4c,
+        0x03, 0xda, 0xd6, 0x9f, 0xc5, 0xb0, 0xa5, 0xf1,
+    },
+};
+
 TEE_Result TA_CreateEntryPoint(void)
 {
-    tlogi("---- TA_CreateEntryPoint ---------");
-    TEE_Result ret;
-
-    ret = AddCaller_CA_exec(CA_PKGN_VENDOR, CA_UID);
-    if (ret != TEE_SUCCESS) {
-        tloge("tcf2 ta add caller failed, ret: 0x%x", ret);
-        return ret;
-    }
-
-    ret = AddCaller_CA_exec(CA_PKGN_SYSTEM, CA_UID);
-    if (ret != TEE_SUCCESS) {
-        tloge("tcf2 ta add caller failed, ret: 0x%x", ret);
-        return ret;
-    }
-
-    ret = AddCaller_CA_exec(CA_PKGN_DATA, CA_UID);
-    if (ret != TEE_SUCCESS) {
-        tloge("tcf2 ta add caller failed, ret: 0x%x", ret);
-        return ret;
-    }
-    return TEE_SUCCESS;
+    return AddTestCallers(g_callerHashes, sizeof(g_callerHashes) / sizeof(g_callerHashes[0]));
 }
 
 TEE_Result TA_OpenSessionEntryPoint(uint32_t parmType, TEE_Param params[4], void **sessionContext)
